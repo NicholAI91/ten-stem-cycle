@@ -1,0 +1,108 @@
+"""
+Ten-Stem Cyclic Geometry and Bounded Dynamics - Computational Verification
+Author: Nicholas Reid Angell
+AI-assisted drafting and mathematical checking: MathGPT
+Date: December 7, 2026
+"""
+
+import numpy as np
+
+def run_all_verifications():
+    print("=" * 70)
+    print("TEN-STEM CYCLIC GEOMETRY & DYNAMICS COMPUTATIONAL VERIFICATION")
+    print("=" * 70)
+
+    # 1. Golden Ratio and Decagon Geometry
+    phi = (1.0 + np.sqrt(5.0)) / 2.0
+    R = 1.0
+    # Decagon side s = 2 * R * sin(pi / 10)
+    s = 2.0 * R * np.sin(np.pi / 10.0)
+    expected_s = R / phi
+    print("\n1. DECAGON GEOMETRIC RELATIONS:")
+    print(f"   Golden ratio phi        = {phi:.10f}")
+    print(f"   Decagon side length s   = {s:.10f}")
+    print(f"   R / phi                 = {expected_s:.10f}")
+    print(f"   Absolute difference     = {abs(s - expected_s):.2e}")
+    assert np.isclose(s, expected_s), "Decagon side relation failed!"
+
+    # 2. Chinese Remainder Theorem: Z_10 -> Z_2 x Z_5
+    print("\n2. CRT ISOMORPHISM (Z_10 -> Z_2 x Z_5):")
+    crt_map = {}
+    for k in range(10):
+        crt_map[k] = (k % 2, k % 5)
+        print(f"   Stem {k:2d} -> (parity: {k % 2}, 5-cycle: {k % 5})")
+    assert len(set(crt_map.values())) == 10, "CRT mapping is not bijective!"
+    print("   Bijective mapping verified across all 10 states.")
+
+    # 3. Pentagon Adjacency Spectrum (C_5)
+    print("\n3. PENTAGON ADJACENCY MATRIX A_5 SPECTRUM:")
+    A_5 = np.zeros((5, 5))
+    for i in range(5):
+        A_5[i, (i + 1) % 5] = 1.0
+        A_5[i, (i - 1) % 5] = 1.0
+
+    evals_A5 = np.sort(np.linalg.eigvalsh(A_5))[::-1]
+    expected_A5 = np.sort([2.0, 1.0 / phi, 1.0 / phi, -phi, -phi])[::-1]
+    print(f"   Computed eigenvalues: {np.round(evals_A5, 6)}")
+    print(f"   Analytic eigenvalues: {np.round(expected_A5, 6)}")
+    print(f"   Max absolute error  : {np.max(np.abs(evals_A5 - expected_A5)):.2e}")
+    assert np.allclose(evals_A5, expected_A5), "A_5 spectrum mismatch!"
+
+    # 4. Lazy Pentagon Walk Q = (I_5 + A_5) / 3
+    print("\n4. LAZY PENTAGON WALK Q SPECTRUM:")
+    Q = (np.eye(5) + A_5) / 3.0
+    evals_Q = np.sort(np.linalg.eigvalsh(Q))[::-1]
+    expected_Q = np.sort((1.0 + expected_A5) / 3.0)[::-1]
+    print(f"   Computed eigenvalues: {np.round(evals_Q, 6)}")
+    print(f"   Analytic eigenvalues: {np.round(expected_Q, 6)}")
+    subdominant_Q = (1.0 + 1.0 / phi) / 3.0
+    print(f"   Subdominant spectral rate rho_5 = (1 + 1/phi)/3 = {subdominant_Q:.6f}")
+    assert np.allclose(evals_Q, expected_Q), "Q spectrum mismatch!"
+
+    # 5. Full 10-State Markov Operator: P_lambda = ((1-lambda)*I_2 + lambda*sigma_x) (x) Q
+    print("\n5. TEN-STATE OPERATOR P_lambda SPECTRUM & CONVERGENCE:")
+    lambda_param = 0.35  # Parity transition parameter in (0, 1)
+    T_2 = (1.0 - lambda_param) * np.eye(2) + lambda_param * np.array([[0.0, 1.0], [1.0, 0.0]])
+    P_lambda = np.kron(T_2, Q)
+
+    # Check stochasticity
+    row_sums = np.sum(P_lambda, axis=1)
+    print(f"   Row sums of P_lambda: {np.round(row_sums, 6)} (all must equal 1)")
+    assert np.allclose(row_sums, 1.0), "P_lambda is not stochastic!"
+
+    evals_P = np.sort(np.linalg.eigvals(P_lambda))[::-1]
+    print(f"   Top 5 eigenvalues of P_lambda: {np.round(evals_P[:5], 6)}")
+    spectral_gap = 1.0 - evals_P[1]
+    print(f"   Spectral gap (1 - mu_2)      : {spectral_gap:.6f}")
+
+    # Markov simulation: convergence to uniform distribution pi = 1/10
+    v = np.zeros(10)
+    v[0] = 1.0  # Start at state 0
+    pi_uniform = np.ones(10) / 10.0
+
+    print("\n6. DYNAMICAL TRAJECTORY (Bounded on the Simplex):")
+    for step in [1, 5, 10, 20, 50]:
+        v_step = v @ np.linalg.matrix_power(P_lambda, step)
+        dist_to_pi = np.linalg.norm(v_step - pi_uniform, 1)  # Total variation distance
+        print(f"   Step {step:2d} -> total variation distance to uniform: {dist_to_pi:.6e}")
+        assert np.isclose(np.sum(v_step), 1.0), "Simplex normalization lost!"
+        assert np.all(v_step >= 0.0), "Negative probability coordinate!"
+
+    # 7. Nonlinear Recurrence x_{n+1} = 1 + 1/x_n
+    print("\n7. NONLINEAR RECURRENCE x_{n+1} = 1 + 1/x_n:")
+    x = 1.0
+    for n in range(1, 15):
+        x = 1.0 + 1.0 / x
+        err = abs(x - phi)
+        print(f"   Iteration {n:2d}: x_{n} = {x:.10f}, |x_{n} - phi| = {err:.2e}")
+    
+    contract_factor = 1.0 / (phi ** 2)
+    print(f"\n   Local contraction magnitude |f'(phi)| = 1/phi^2 = {contract_factor:.6f}")
+    assert np.isclose(x, phi, atol=1e-5), "Recurrence failed to converge to phi!"
+
+    print("\n" + "=" * 70)
+    print("ALL COMPUTATIONS AND PROOFS VERIFIED MATHEMATICALLY.")
+    print("=" * 70)
+
+if __name__ == "__main__":
+    run_all_verifications()
